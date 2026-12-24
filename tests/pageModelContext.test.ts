@@ -1,25 +1,62 @@
 import { describe, expect, it } from "vitest";
 
+import type { CdpConnection } from "../src/cdpConnection.js";
 import {
+  executePageTool,
   normalizeCallResult,
   normalizePageTool,
   toolListSignature,
 } from "../src/pageModelContext.js";
 
-describe("normalizePageTool", () => {
-  it("parses a JSON-string inputSchema (Chrome native shape)", () => {
-    const tool = normalizePageTool({
-      name: "give_clue",
-      description: "give a clue",
-      inputSchema: '{"type":"object","properties":{"word":{"type":"string"}}}',
-    });
+// 生成した式を実際に評価し、Chrome 159 と同じく object 以外の引数を拒否するページを再現する。
+function connectionToPage(toolName: string): { cdp: CdpConnection; receivedInputs: unknown[] } {
+  const receivedInputs: unknown[] = [];
+  const document = {
+    modelContext: {
+      getTools: async () => [{ name: toolName }],
+      executeTool: async (_tool: unknown, input: unknown) => {
+        if (input === null || typeof input !== "object") {
+          throw new TypeError("parameter 2 is not of type 'object'.");
+        }
+        receivedInputs.push(input);
+        return "ok";
+      },
+    },
+  };
+  const cdp = {
+    evaluate: (expression: string) =>
+      new Function("document", `return ${expression}`)(document) as Promise<unknown>,
+  } as unknown as CdpConnection;
+  return { cdp, receivedInputs };
+}
 
-    expect(tool.inputSchema).toEqual({
-      type: "object",
-      properties: { word: { type: "string" } },
-    });
+describe("executePageTool", () => {
+  it.each([
+    ["no arguments", {}],
+    ["nested values", { clue: { word: "海", count: 2 }, targets: ["a", "b"] }],
+    ["characters that need escaping", { text: '"quoted" \\ `x`\n\u2028' }],
+  ])("passes arguments to the page as an object: %s", async (_label, args) => {
+    // Given
+    const { cdp, receivedInputs } = connectionToPage("give_clue");
+
+    // When
+    const result = await executePageTool(cdp, "give_clue", args);
+
+    // Then
+    expect(receivedInputs).toEqual([args]);
+    expect(result).toEqual({ content: [{ type: "text", text: "ok" }] });
   });
 
+  it("fails explicitly when the tool is not on the page", async () => {
+    const { cdp } = connectionToPage("give_clue");
+
+    await expect(executePageTool(cdp, "select_card", {})).rejects.toThrow(
+      "tool not found on page: select_card",
+    );
+  });
+});
+
+describe("normalizePageTool", () => {
   it("passes through an object inputSchema (spec shape)", () => {
     const schema = { type: "object", properties: {} };
     expect(normalizePageTool({ name: "t", description: "", inputSchema: schema }).inputSchema).toBe(
@@ -37,7 +74,7 @@ describe("normalizePageTool", () => {
   it("throws explicitly for nameless or malformed tools", () => {
     expect(() => normalizePageTool({ description: "no name" })).toThrow();
     expect(() => normalizePageTool("not an object")).toThrow();
-    expect(() => normalizePageTool({ name: "t", inputSchema: "{broken json" })).toThrow();
+    expect(() => normalizePageTool({ name: "t", inputSchema: '{"type":"object"}' })).toThrow();
   });
 });
 

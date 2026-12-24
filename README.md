@@ -15,7 +15,7 @@ the testing-only `modelContextTesting` API.
 
 ## Requirements
 
-- Chrome 151+ (WebMCP is an experimental API behind a flag / origin trial)
+- Chrome 159+ (WebMCP is an experimental API behind a flag / origin trial)
 - Node.js 22+ (or Bun)
 - An MCP-capable CLI agent (Claude Code, Codex CLI, ...)
 
@@ -93,14 +93,11 @@ it through a CDP binding, debounces bursts (300 ms), and emits `tools/list_chang
 follow the notification always see the current tool set. After a hard navigation it reinstalls the
 in-page listener automatically.
 
-### Known deviations of Chrome 151 from the spec draft
+### Chrome compatibility
 
-Both observed in 2026-08; the bridge compensates and should be revisited once Chrome catches up:
-
-- `getTools()` returns `inputSchema` as a JSON **string** instead of an object → parsed back into
-  an object
-- `executeTool()` rejects the spec's input **object** and requires a JSON string → arguments are
-  stringified
+Verified against Chrome 159, which follows the spec draft: `getTools()` returns `inputSchema` as an
+object, and `executeTool()` takes the arguments as an object. Chrome 151 used JSON strings for both;
+if you are still on it, update Chrome or pin `@wisteria30/webmcp-bridge@0.2.1`.
 
 `executeTool()`'s return value is normalized from both observed shapes (a stringified
 `CallToolResult` or plain text) into a proper MCP `CallToolResult`.
