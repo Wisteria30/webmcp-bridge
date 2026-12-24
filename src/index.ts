@@ -3,7 +3,7 @@
 // stdio MCP サーバーとして CLI エージェント(Claude Code 等)へ公開する。
 //
 // 使い方(README.md):
-//   1. Chrome を --remote-debugging-port=9222 --enable-features=WebMCPTesting で起動し、対象ページを開く
+//   1. Chrome を --remote-debugging-port=9222 --enable-features=WebMCP で起動し、対象ページを開く
 //   2. claude mcp add my-page -- npx -y @wisteria30/webmcp-bridge
 //
 // 環境変数: WEBMCP_BRIDGE_CDP_PORT / WEBMCP_BRIDGE_TARGET_URL /
