@@ -37,9 +37,8 @@ function listToolsExpr(allowedOrigin: string | null): string {
 })()`;
 }
 
-// 仕様ドラフトの executeTool は inputObject(object)を取るが、Chrome 151 の実装は
-// JSON 文字列しか受け付けない(object を渡すと "Failed to parse input arguments"。2026-08 実測)。
-// 実装に合わせて文字列で渡す。Chrome が仕様に追従したら見直すこと。
+// executeTool の第 2 引数は仕様どおり object で渡す。Chrome 159 は JSON 文字列を
+// TypeError で拒否する(2026-12 実測)。JSON は JS の式としてそのまま object リテラルになる。
 function executeToolExpr(name: string, args: unknown, allowedOrigin: string | null): string {
   return `(async () => {
     ${originGuardExpr(allowedOrigin)}
@@ -48,7 +47,7 @@ function executeToolExpr(name: string, args: unknown, allowedOrigin: string | nu
     const tools = await mc.getTools();
     const tool = tools.find((t) => t.name === ${JSON.stringify(name)});
     if (tool === undefined) throw new Error("tool not found on page: " + ${JSON.stringify(name)});
-    return await mc.executeTool(tool, ${JSON.stringify(JSON.stringify(args))});
+    return await mc.executeTool(tool, ${JSON.stringify(args)});
   })()`;
 }
 
@@ -65,8 +64,7 @@ export const TOOLCHANGE_LISTENER_EXPR = `(() => {
   return "installed";
 })()`;
 
-// Chrome ネイティブの getTools() は inputSchema を JSON 文字列で返す(2026-08 時点の実測)。
-// 仕様上の object 形と両方受け付け、それ以外は明確に失敗させる。
+// inputSchema は仕様どおりの object だけを受け付け、それ以外は明確に失敗させる。
 export function normalizePageTool(raw: unknown): PageTool {
   if (raw === null || typeof raw !== "object") {
     throw new Error(`unexpected tool shape from page: ${JSON.stringify(raw)}`);
@@ -76,9 +74,7 @@ export function normalizePageTool(raw: unknown): PageTool {
     throw new Error(`tool from page has no name: ${JSON.stringify(raw)}`);
   }
   let inputSchema: Record<string, unknown>;
-  if (typeof tool.inputSchema === "string") {
-    inputSchema = JSON.parse(tool.inputSchema) as Record<string, unknown>;
-  } else if (tool.inputSchema !== null && typeof tool.inputSchema === "object") {
+  if (tool.inputSchema !== null && typeof tool.inputSchema === "object") {
     inputSchema = tool.inputSchema as Record<string, unknown>;
   } else if (tool.inputSchema === undefined || tool.inputSchema === null) {
     // WebMCP では inputSchema 省略可。MCP クライアントには「引数なし」を明示する。
@@ -99,7 +95,7 @@ export function normalizePageTool(raw: unknown): PageTool {
   };
 }
 
-// ネイティブ executeTool の戻り値は 2 形態ある(2026-08 時点の実測):
+// ネイティブ executeTool の戻り値は 2 形態ある(2026-12 に Chrome 159 で再確認):
 //  (a) ツールが CallToolResult を返した場合 → その JSON 文字列(または object)
 //  (b) ツールが平文テキストを返した場合(registerWebMcp のシム等)→ テキストそのもの
 export function normalizeCallResult(raw: unknown): PageCallResult {
