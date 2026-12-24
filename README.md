@@ -22,21 +22,22 @@ the testing-only `modelContextTesting` API.
 ## Usage
 
 1. Start Chrome with WebMCP and CDP enabled, and open the page you want to play with.
-   The flags only take effect if Chrome is fully quit first:
+   The flags only take effect if any Chrome using that profile is fully quit first. The dedicated
+   `--user-data-dir` is required: Chrome 136+ ignores the debugging port on the default profile.
 
    ```bash
    # macOS
-   open -na "Google Chrome" --args --remote-debugging-port=9222 --enable-features=WebMCPTesting
+   open -na "Google Chrome" --args --remote-debugging-port=9222 --enable-features=WebMCP --user-data-dir="$HOME/.webmcp-chrome"
    ```
 
    ```bat
    rem Windows
-   start "" "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --enable-features=WebMCPTesting
+   start "" "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --enable-features=WebMCP --user-data-dir="%LOCALAPPDATA%\webmcp-chrome"
    ```
 
    ```bash
    # Linux
-   google-chrome --remote-debugging-port=9222 --enable-features=WebMCPTesting
+   google-chrome --remote-debugging-port=9222 --enable-features=WebMCP --user-data-dir="$HOME/.webmcp-chrome"
    ```
 
 2. Register the bridge with your agent (once):
@@ -94,6 +95,8 @@ follow the notification always see the current tool set. After a hard navigation
 in-page listener automatically.
 
 ### Chrome compatibility
+
+The feature is named `WebMCP` in Chrome 159. The former name, `WebMCPTesting`, is silently ignored.
 
 Verified against Chrome 159, which follows the spec draft: `getTools()` returns `inputSchema` as an
 object, and `executeTool()` takes the arguments as an object. Chrome 151 used JSON strings for both;
